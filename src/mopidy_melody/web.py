@@ -133,6 +133,10 @@ class ConfigHandler(_ApiHandler):
                 "snapcast": bool(cfg["snapcast_url"]),
                 "web_art": list(cfg["art_web"] or ()),
                 "local_scan": self.scanner is not None,
+                "search_limits": {
+                    kind: cfg[f"search_{kind}"]
+                    for kind in ("artists", "albums", "tracks")
+                },
             }
         )
 

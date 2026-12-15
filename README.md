@@ -77,6 +77,10 @@ art_local = embedded, folder, backend
 art_jellyfin = jellyfin, backend
 art_other = backend
 art_web = deezer, musicbrainz
+# Browse & Search: items per source shown before "Show all"
+search_artists = 5
+search_albums = 5
+search_tracks = 10
 art_size = 1024
 art_timeout = 8
 art_cache_dir =

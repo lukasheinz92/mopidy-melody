@@ -29,6 +29,8 @@ class Extension(ext.Extension):
         schema["artist_uris"] = config.List(optional=True)
         for key in ("art_local", "art_jellyfin", "art_other", "art_web"):
             schema[key] = config.List(optional=True)
+        for key in ("search_artists", "search_albums", "search_tracks"):
+            schema[key] = config.Integer(minimum=1, maximum=100)
         schema["art_size"] = config.Integer(minimum=128, maximum=4096)
         schema["art_timeout"] = config.Integer(minimum=1, maximum=60)
         schema["art_cache_dir"] = config.Path(optional=True)

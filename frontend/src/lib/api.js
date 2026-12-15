@@ -12,6 +12,7 @@ export function getConfig() {
       artist_uris: ['local:directory?type=artist'],
       snapcast: false,
       web_art: [],
+      search_limits: { artists: 5, albums: 5, tracks: 10 },
     }));
   return configPromise;
 }

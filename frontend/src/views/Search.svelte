@@ -13,6 +13,7 @@
   import { sourceName, artistNames, year } from '../lib/format.js';
   import { collectionSheet } from '../lib/actions.js';
   import { searchState as s, runSearch, clearSearch } from '../lib/search.svelte.js';
+  import { getConfig } from '../lib/api.js';
 
   import { onMount, untrack } from 'svelte';
 
@@ -22,8 +23,10 @@
   const ORDER = ['jellyfin', 'local', 'invidious', 'youtube', 'radiobrowser'];
   // Video sites: their hits are mostly songs, their "albums" playlists.
   const SONGS_FIRST = new Set(['invidious', 'youtube', 'ytmusic']);
-  // Per source when searching all of them ("Show all" lifts it).
-  const LIMIT = { artists: 5, albums: 10, tracks: 10 };
+  // Per source when searching all of them ("Show all" lifts it); set by
+  // search_artists/search_albums/search_tracks in [melody].
+  let limit = $state({ artists: 5, albums: 5, tracks: 10 });
+  getConfig().then((c) => c.search_limits && (limit = c.search_limits));
 
   let input = $state();
   let timer;
@@ -120,7 +123,7 @@
       .map((kind) => {
         const all = list[kind];
         const open = s.source !== 'all' || s.expanded[scheme + ':' + kind];
-        const shown = open ? all.slice(0, 100) : all.slice(0, LIMIT[kind]);
+        const shown = open ? all.slice(0, 100) : all.slice(0, limit[kind]);
         return { kind, all, shown, more: all.length - shown.length };
       });
   }
