@@ -4,7 +4,7 @@
   import Icon from './Icon.svelte';
   import { duration, trackTitle, trackArtist } from '../lib/format.js';
   import { trackArt } from '../lib/art.svelte.js';
-  import { tapTrack, playNow, playNext, addToQueue } from '../lib/library.js';
+  import { tapTrack, playNow } from '../lib/library.js';
   import { trackSheet } from '../lib/actions.js';
   import { openSheet } from '../lib/ui.svelte.js';
   import { player } from '../lib/player.svelte.js';
@@ -36,7 +36,9 @@
     }
   }
 
-  function tap(track, i) {
+  function tap(track, i, e) {
+    // Quick lists (search): the row opens the menu, the play button plays.
+    if (quick) return more(e, track, i);
     act(i, () => (ontap ? ontap(track, i) : tapTrack(track.uri)));
   }
 
@@ -65,8 +67,8 @@
       class:busy={busy[i]}
       role="button"
       tabindex="0"
-      onclick={() => tap(track, i)}
-      onkeydown={(e) => e.target === e.currentTarget && e.key === 'Enter' && tap(track, i)}
+      onclick={(e) => tap(track, i, e)}
+      onkeydown={(e) => e.target === e.currentTarget && e.key === 'Enter' && tap(track, i, e)}
       oncontextmenu={(e) => more(e, track, i)}
     >
       {#if numbered}
@@ -98,27 +100,17 @@
               class="icon-btn"
               title="Play now"
               aria-label="Play now"
-              onclick={(e) => quickAction(e, i, () => playNow([track.uri]))}
-            ><Icon name="play" size={20} /></button>
-            <button
-              class="icon-btn"
-              title="Play next"
-              aria-label="Play next"
-              onclick={(e) => quickAction(e, i, () => playNext([track.uri]))}
-            ><Icon name="playNext" size={20} /></button>
-            <button
-              class="icon-btn"
-              title="Add to queue"
-              aria-label="Add to queue"
-              onclick={(e) => quickAction(e, i, () => addToQueue([track.uri]))}
-            ><Icon name="queue" size={20} /></button>
+              onclick={(e) => quickAction(e, i, () => (ontap ? ontap(track, i) : playNow([track.uri])))}
+            ><Icon name="play" size={24} /></button>
           {/if}
         </div>
       {/if}
       <div class="dur">{duration(track.length)}</div>
-      <button class="icon-btn more" aria-label="More" onclick={(e) => more(e, track, i)}>
-        <Icon name="more" size={20} />
-      </button>
+      {#if !quick}
+        <button class="icon-btn more" aria-label="More" onclick={(e) => more(e, track, i)}>
+          <Icon name="more" size={20} />
+        </button>
+      {/if}
     </div>
   {/each}
 </div>
@@ -152,10 +144,10 @@
     grid-template-columns: auto minmax(0, 1fr) minmax(0, 0.7fr) 56px 40px;
   }
   .row.quick {
-    grid-template-columns: auto minmax(0, 1fr) auto 56px 40px;
+    grid-template-columns: auto minmax(0, 1fr) auto 56px;
   }
   .row.quick.with-album {
-    grid-template-columns: auto minmax(0, 1fr) minmax(0, 0.7fr) auto 56px 40px;
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, 0.7fr) auto 56px;
   }
   .row.busy {
     cursor: progress;
@@ -164,7 +156,7 @@
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    min-width: 120px;
+    min-width: 44px;
   }
   .quick-btns .icon-btn {
     color: var(--text-2);
@@ -227,15 +219,12 @@
     }
     .row.quick,
     .row.quick.with-album {
-      grid-template-columns: auto minmax(0, 1fr) auto 36px;
+      grid-template-columns: auto minmax(0, 1fr) auto;
       gap: 8px;
     }
-    .quick-btns {
-      min-width: 108px;
-    }
     .quick-btns .icon-btn {
-      width: 36px;
-      height: 36px;
+      width: 44px;
+      height: 44px;
     }
     .album,
     .dur {

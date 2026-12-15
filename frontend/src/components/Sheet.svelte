@@ -34,7 +34,7 @@
     <div class="actions">
       {#each ui.sheet.actions as action}
         <button class="action" class:danger={action.danger} onclick={() => run(action)}>
-          <Icon name={action.icon} size={22} />
+          <Icon name={action.icon} size={28} />
           <span>{action.label}</span>
         </button>
       {/each}
@@ -102,9 +102,10 @@
   .action {
     display: flex;
     align-items: center;
-    gap: 14px;
+    gap: 16px;
     width: 100%;
     padding: 12px;
+    font-size: 15.5px;
     border-radius: var(--radius-sm);
     text-align: left;
     color: var(--text);

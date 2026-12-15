@@ -1,11 +1,18 @@
 <script>
-  // One line of text; when it doesn't fit, it slowly scrolls to its end and
-  // back, pausing at both ends.
+  // One line of text. When it doesn't fit: wait, scroll to its end, wait,
+  // jump back to the start and repeat (one direction only). Hovering pauses
+  // it; "reduce motion" turns it off (WCAG 2.2.2: moving content must be stoppable).
   let { text = '', children } = $props(); // children: rich content (links); text drives re-measuring
+
+  const WAIT = 2500; // ms still at the start and at the end
+  const SPEED = 35; // px per second
 
   let box = $state();
   let inner = $state();
   let overflow = $state(0);
+  let anim = null;
+
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
   function measure() {
     if (!box || !inner) return;
@@ -22,18 +29,37 @@
     return () => ro.disconnect();
   });
 
-  // ~30 px/s, plus time to rest at each end (the keyframes hold 15% each).
-  const seconds = $derived(Math.max(4, overflow / 30) / 0.7);
+  $effect(() => {
+    if (!overflow || !inner || reduced.matches) return;
+    const scroll = (overflow / SPEED) * 1000;
+    const total = WAIT + scroll + WAIT;
+    anim = inner.animate(
+      [
+        { transform: 'translateX(0)', offset: 0 },
+        { transform: 'translateX(0)', offset: WAIT / total, easing: 'linear' },
+        { transform: `translateX(-${overflow}px)`, offset: (WAIT + scroll) / total },
+        { transform: `translateX(-${overflow}px)`, offset: 1 },
+      ],
+      { duration: total, iterations: Infinity }
+    );
+    return () => {
+      anim?.cancel();
+      anim = null;
+    };
+  });
 </script>
 
-<span class="marquee" class:moving={overflow > 0} bind:this={box} title={overflow ? text : null}>
+<span
+  class="marquee"
+  class:moving={overflow > 0}
+  bind:this={box}
+  title={overflow ? text : null}
+  role="presentation"
+  onmouseenter={() => anim?.pause()}
+  onmouseleave={() => anim?.play()}
+>
   {#key text}
-    <span
-      class="inner"
-      bind:this={inner}
-      style:--dist="-{overflow}px"
-      style:animation-duration="{seconds}s">{#if children}{@render children()}{:else}{text}{/if}</span
-    >
+    <span class="inner" bind:this={inner}>{#if children}{@render children()}{:else}{text}{/if}</span>
   {/key}
 </span>
 
@@ -50,27 +76,13 @@
   }
   .moving {
     text-overflow: clip;
-    mask-image: linear-gradient(90deg, transparent, #000 6px, #000 calc(100% - 10px), transparent);
+    mask-image: linear-gradient(90deg, #000 calc(100% - 14px), transparent);
   }
   .moving .inner {
-    padding-right: 12px; /* clear the fade at the right edge at the scroll end */
-    animation: marquee linear infinite alternate;
+    padding-right: 14px; /* clear the fade at the right edge at the scroll end */
     will-change: transform;
   }
-  @keyframes marquee {
-    0%,
-    15% {
-      transform: translateX(0);
-    }
-    85%,
-    100% {
-      transform: translateX(var(--dist));
-    }
-  }
   @media (prefers-reduced-motion: reduce) {
-    .moving .inner {
-      animation: none;
-    }
     .moving {
       text-overflow: ellipsis;
       mask-image: none;
