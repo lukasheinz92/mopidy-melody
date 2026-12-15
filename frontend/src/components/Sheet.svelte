@@ -1,4 +1,5 @@
 <script>
+  import Marquee from './Marquee.svelte';
   // Action sheet: bottom sheet on mobile, centered menu on desktop.
   import Cover from './Cover.svelte';
   import Icon from './Icon.svelte';
@@ -26,8 +27,8 @@
         <div class="img"><Cover src={ui.sheet.image} eager /></div>
       {/if}
       <div class="titles">
-        <div class="title ellipsis">{ui.sheet.title}</div>
-        {#if ui.sheet.subtitle}<div class="subtitle ellipsis">{ui.sheet.subtitle}</div>{/if}
+        <div class="title"><Marquee text={ui.sheet.title} /></div>
+        {#if ui.sheet.subtitle}<div class="subtitle"><Marquee text={ui.sheet.subtitle} /></div>{/if}
       </div>
     </div>
     <div class="actions">

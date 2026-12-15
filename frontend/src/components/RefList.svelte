@@ -1,4 +1,5 @@
 <script>
+  import Marquee from './Marquee.svelte';
   // Generic list of Mopidy Refs (directories, tracks, playlists, ...).
   // Tracks are rendered from their Ref only - no lookup needed, so this is
   // fast even for big folders or radio station lists.
@@ -44,7 +45,7 @@
         <div class="ic">
           {#if images}<Cover src={artUrl(ref.uri, { size: 96 })} icon="note" />{:else}<Icon name="note" />{/if}
         </div>
-        <div class="name ellipsis">{ref.name}</div>
+        <div class="name"><Marquee text={ref.name} /></div>
         <button class="icon-btn" aria-label="More" onclick={(e) => more(e, ref)}>
           <Icon name="more" size={20} />
         </button>
@@ -58,7 +59,7 @@
             <Icon name={ICONS[ref.type] || 'folder'} />
           {/if}
         </div>
-        <div class="name ellipsis">{ref.name}</div>
+        <div class="name"><Marquee text={ref.name} /></div>
         <Icon name="chevronRight" size={20} class="chev" />
       </a>
     {/if}

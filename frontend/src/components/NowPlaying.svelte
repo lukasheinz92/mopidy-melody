@@ -187,8 +187,8 @@
               <button class="next-row" onclick={() => controls.play(tl.tlid)}>
                 <div class="thumb"><Cover src={trackArt(tl.track, 96)} icon="note" /></div>
                 <div class="ellipsis">
-                  <div class="ellipsis">{trackTitle(tl.track)}</div>
-                  <div class="muted ellipsis small">{trackArtist(tl.track)}</div>
+                  <div><Marquee text={trackTitle(tl.track)} /></div>
+                  <div class="muted small"><Marquee text={trackArtist(tl.track)} /></div>
                 </div>
               </button>
             {/each}

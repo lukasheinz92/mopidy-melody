@@ -1,4 +1,5 @@
 <script>
+  import Marquee from './Marquee.svelte';
   // Album / artist / playlist tile with hover play button.
   import Cover from './Cover.svelte';
   import Icon from './Icon.svelte';
@@ -30,9 +31,9 @@
       </button>
     {/if}
   </div>
-  <div class="title ellipsis" class:center={round}>{title}</div>
+  <div class="title" class:center={round}><Marquee text={title} /></div>
   {#if subtitle}
-    <div class="subtitle ellipsis" class:center={round}>{subtitle}</div>
+    <div class="subtitle" class:center={round}><Marquee text={subtitle} /></div>
   {/if}
 </a>
 

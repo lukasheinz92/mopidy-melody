@@ -1,4 +1,5 @@
 <script>
+  import Marquee from '../components/Marquee.svelte';
   // Queue with pointer-based drag & drop (mouse + touch) via the handle.
   import Cover from '../components/Cover.svelte';
   import Icon from '../components/Icon.svelte';
@@ -212,8 +213,8 @@
               {/if}
             </div>
             <div class="meta">
-              <div class="name ellipsis">{trackTitle(tl.track)}</div>
-              <div class="sub ellipsis">{trackArtist(tl.track)}</div>
+              <div class="name"><Marquee text={trackTitle(tl.track)} /></div>
+              <div class="sub"><Marquee text={trackArtist(tl.track)} /></div>
             </div>
             <span class="dur">{duration(tl.track.length)}</span>
           </button>

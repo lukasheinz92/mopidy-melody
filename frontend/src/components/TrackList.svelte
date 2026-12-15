@@ -1,4 +1,5 @@
 <script>
+  import Marquee from './Marquee.svelte';
   import Cover from './Cover.svelte';
   import Icon from './Icon.svelte';
   import { duration, trackTitle, trackArtist } from '../lib/format.js';
@@ -82,11 +83,11 @@
         <div></div>
       {/if}
       <div class="meta">
-        <div class="name ellipsis">{trackTitle(track)}</div>
-        <div class="sub ellipsis">{trackArtist(track)}</div>
+        <div class="name"><Marquee text={trackTitle(track)} /></div>
+        <div class="sub"><Marquee text={trackArtist(track)} /></div>
       </div>
       {#if album}
-        <div class="album ellipsis">{track.album?.name || ''}</div>
+        <div class="album"><Marquee text={track.album?.name || ''} /></div>
       {/if}
       {#if quick}
         <div class="quick-btns">
