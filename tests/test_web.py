@@ -38,6 +38,7 @@ class WebTest(AsyncHTTPTestCase):
         assert data["album_uris"] == ["local:directory?type=album"]
         assert data["local_scan"] is False
         assert data["search_limits"] == {"artists": 5, "albums": 5, "tracks": 10}
+        assert data["search_limits_by_source"] == {}
 
     def test_local_scan_disabled(self):
         assert self.fetch("/api/local/scan").code == 404

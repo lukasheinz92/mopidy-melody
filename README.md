@@ -81,6 +81,8 @@ art_web = deezer, musicbrainz
 search_artists = 5
 search_albums = 5
 search_tracks = 10
+# optional per source (URI scheme): <source>_search_<artists|albums|tracks>
+# invidious_search_tracks = 20
 art_size = 1024
 art_timeout = 8
 art_cache_dir =

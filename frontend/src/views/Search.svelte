@@ -24,9 +24,12 @@
   // Video sites: their hits are mostly songs, their "albums" playlists.
   const SONGS_FIRST = new Set(['invidious', 'youtube', 'ytmusic']);
   // Per source when searching all of them ("Show all" lifts it); set by
-  // search_artists/search_albums/search_tracks in [melody].
-  let limit = $state({ artists: 5, albums: 5, tracks: 10 });
-  getConfig().then((c) => c.search_limits && (limit = c.search_limits));
+  // search_<kind> in [melody], or <source>_search_<kind> for one source.
+  let limits = $state({ all: { artists: 5, albums: 5, tracks: 10 }, bySource: {} });
+  getConfig().then((c) => {
+    if (c.search_limits) limits = { all: c.search_limits, bySource: c.search_limits_by_source || {} };
+  });
+  const limitFor = (scheme, kind) => limits.bySource[scheme]?.[kind] ?? limits.all[kind];
 
   let input = $state();
   let timer;
@@ -123,7 +126,7 @@
       .map((kind) => {
         const all = list[kind];
         const open = s.source !== 'all' || s.expanded[scheme + ':' + kind];
-        const shown = open ? all.slice(0, 100) : all.slice(0, limit[kind]);
+        const shown = open ? all.slice(0, 100) : all.slice(0, limitFor(scheme, kind));
         return { kind, all, shown, more: all.length - shown.length };
       });
   }

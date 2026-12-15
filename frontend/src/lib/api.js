@@ -13,6 +13,7 @@ export function getConfig() {
       snapcast: false,
       web_art: [],
       search_limits: { artists: 5, albums: 5, tracks: 10 },
+      search_limits_by_source: {},
     }));
   return configPromise;
 }

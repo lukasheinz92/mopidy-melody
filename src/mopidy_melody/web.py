@@ -137,6 +137,8 @@ class ConfigHandler(_ApiHandler):
                     kind: cfg[f"search_{kind}"]
                     for kind in ("artists", "albums", "tracks")
                 },
+                # Per source, e.g. {"invidious": {"tracks": 20}}
+                "search_limits_by_source": cfg.get("search_overrides") or {},
             }
         )
 

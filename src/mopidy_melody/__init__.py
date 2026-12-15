@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import pathlib
+import re
 from importlib.metadata import version
 from typing import TYPE_CHECKING, Any
 
@@ -13,6 +14,49 @@ __version__ = version("mopidy-melody")
 
 ART_SOURCES = ("embedded", "folder", "backend", "jellyfin", "deezer", "musicbrainz")
 
+SEARCH_KINDS = ("artists", "albums", "tracks")
+# Per-source search limits, e.g. invidious_search_tracks = 20.
+_SEARCH_OVERRIDE = re.compile(r"^([a-z][a-z0-9-]*)_search_(artists|albums|tracks)$")
+
+
+class MelodySchema(config.ConfigSchema):
+    """[melody] schema that also accepts <source>_search_<kind> keys.
+
+    Their source names (URI schemes) can't be listed upfront, and Mopidy
+    disables an extension whose section has unknown keys. They are collected
+    into "search_overrides": {scheme: {kind: n}}.
+    """
+
+    _limit = config.Integer(minimum=1, maximum=100)
+
+    def deserialize(
+        self, values: dict[str, Any]
+    ) -> tuple[dict[str, Any], dict[str, Any]]:
+        rest: dict[str, Any] = {}
+        overrides: dict[str, dict[str, int]] = {}
+        errors: dict[str, Any] = {}
+        for key, value in values.items():
+            m = _SEARCH_OVERRIDE.match(key)
+            if not m or key in self:
+                rest[key] = value
+                continue
+            try:
+                overrides.setdefault(m[1], {})[m[2]] = self._limit.deserialize(value)
+            except ValueError as e:
+                errors[key] = str(e)
+        result, base_errors = super().deserialize(rest)
+        result["search_overrides"] = overrides
+        return result, {**base_errors, **errors}
+
+    def serialize(
+        self, values: dict[str, Any], display: bool = False
+    ) -> dict[str, Any]:
+        result = super().serialize(values, display)
+        for scheme, limits in (values.get("search_overrides") or {}).items():
+            for kind, n in limits.items():
+                result[f"{scheme}_search_{kind}"] = self._limit.serialize(n, display)
+        return result
+
 
 class Extension(ext.Extension):
     dist_name = "mopidy-melody"
@@ -23,14 +67,14 @@ class Extension(ext.Extension):
         return config.read(pathlib.Path(__file__).parent / "ext.conf")
 
     def get_config_schema(self) -> config.ConfigSchema:
-        schema = super().get_config_schema()
+        schema = MelodySchema(self.ext_name, dict(super().get_config_schema()))
         schema["title"] = config.String()
         schema["album_uris"] = config.List(optional=True)
         schema["artist_uris"] = config.List(optional=True)
         for key in ("art_local", "art_jellyfin", "art_other", "art_web"):
             schema[key] = config.List(optional=True)
-        for key in ("search_artists", "search_albums", "search_tracks"):
-            schema[key] = config.Integer(minimum=1, maximum=100)
+        for kind in SEARCH_KINDS:
+            schema[f"search_{kind}"] = config.Integer(minimum=1, maximum=100)
         schema["art_size"] = config.Integer(minimum=128, maximum=4096)
         schema["art_timeout"] = config.Integer(minimum=1, maximum=60)
         schema["art_cache_dir"] = config.Path(optional=True)
