@@ -7,12 +7,14 @@ import { toastError } from './toast.svelte.js';
 export const prefs = $state({
   loaded: false,
   nav: { order: [], hidden: [] }, // ids from NAV_ITEMS
+  tabs: null, // phone tab bar ids in order; null = DEFAULT_TABS
 });
 
 export function loadPrefs() {
   return getPrefs()
     .then((data) => {
       if (data?.nav) prefs.nav = { order: data.nav.order || [], hidden: data.nav.hidden || [] };
+      if (Array.isArray(data?.tabs)) prefs.tabs = data.tabs;
     })
     .catch(() => {})
     .finally(() => (prefs.loaded = true));
@@ -23,7 +25,7 @@ let timer;
 export function persistPrefs() {
   clearTimeout(timer);
   timer = setTimeout(() => {
-    savePrefs({ nav: $state.snapshot(prefs.nav) }).catch((e) =>
+    savePrefs({ nav: $state.snapshot(prefs.nav), tabs: $state.snapshot(prefs.tabs) }).catch((e) =>
       toastError(e, 'Could not save settings')
     );
   }, 400);

@@ -3,6 +3,8 @@
   import Cover from './Cover.svelte';
   import Icon from './Icon.svelte';
   import Slider from './Slider.svelte';
+  import PlayButton from './PlayButton.svelte';
+  import Marquee from './Marquee.svelte';
   import { player, controls, position, currentTrack } from '../lib/player.svelte.js';
   import { trackArt } from '../lib/art.svelte.js';
   import { duration, trackTitle, trackArtist } from '../lib/format.js';
@@ -28,17 +30,17 @@
       </button>
       <div class="meta">
         {#if track.album?.uri}
-          <a class="title ellipsis" href={href('/album', { uri: track.album.uri })}>{title}</a>
+          <a class="title" href={href('/album', { uri: track.album.uri })}><Marquee text={title} /></a>
         {:else}
-          <div class="title ellipsis">{title}</div>
+          <div class="title"><Marquee text={title} /></div>
         {/if}
         {#if firstArtist && !player.streamTitle}
           <a
-            class="sub ellipsis"
-            href={href('/artist', { uri: firstArtist.uri, name: firstArtist.name })}>{subtitle}</a
+            class="sub"
+            href={href('/artist', { uri: firstArtist.uri, name: firstArtist.name })}><Marquee text={subtitle} /></a
           >
         {:else}
-          <div class="sub ellipsis">{subtitle || ''}</div>
+          <div class="sub"><Marquee text={subtitle || ''} /></div>
         {/if}
       </div>
     {/if}
@@ -56,16 +58,7 @@
       <button class="icon-btn" onclick={() => controls.previous()} aria-label="Previous">
         <Icon name="previous" />
       </button>
-      <button class="play" onclick={() => controls.toggle()} aria-label="Play/Pause">
-        <Icon name={player.state === 'playing' ? 'pause' : 'play'} size={26} />
-      </button>
-      <button
-        class="icon-btn"
-        onclick={() => controls.stop()}
-        disabled={player.state === 'stopped'}
-        aria-label="Stop"
-        title="Stop"><Icon name="stop" size={20} /></button
-      >
+      <PlayButton size={42} iconSize={26} />
       <button class="icon-btn" onclick={() => controls.next()} aria-label="Next">
         <Icon name="next" />
       </button>
@@ -187,22 +180,6 @@
     display: flex;
     align-items: center;
     gap: 10px;
-  }
-  .play {
-    display: grid;
-    place-items: center;
-    width: 42px;
-    height: 42px;
-    border-radius: 50%;
-    background: var(--text);
-    color: var(--bg);
-    transition: transform 0.15s var(--ease);
-  }
-  .play:hover {
-    transform: scale(1.06);
-  }
-  .play:active {
-    transform: scale(0.94);
   }
   .seek {
     display: flex;

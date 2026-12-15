@@ -2,6 +2,8 @@
   // Mobile mini player above the tab bar; tap opens the full player.
   import Cover from './Cover.svelte';
   import Icon from './Icon.svelte';
+  import PlayButton from './PlayButton.svelte';
+  import Marquee from './Marquee.svelte';
   import { player, controls, position, currentTrack } from '../lib/player.svelte.js';
   import { trackArt } from '../lib/art.svelte.js';
   import { trackTitle, trackArtist } from '../lib/format.js';
@@ -22,21 +24,10 @@
     <div class="progress" style="width:{pct}%"></div>
     <div class="art"><Cover src={trackArt(track, 256)} icon="note" eager /></div>
     <div class="meta">
-      <div class="title ellipsis">{player.streamTitle || trackTitle(track)}</div>
-      <div class="sub ellipsis">
-        {player.streamTitle ? track.name : trackArtist(track)}
-      </div>
+      <div class="title"><Marquee text={player.streamTitle || trackTitle(track)} /></div>
+      <div class="sub"><Marquee text={player.streamTitle ? track.name : trackArtist(track)} /></div>
     </div>
-    <button
-      class="icon-btn"
-      aria-label="Play/Pause"
-      onclick={(e) => {
-        e.stopPropagation();
-        controls.toggle();
-      }}
-    >
-      <Icon name={player.state === 'playing' ? 'pause' : 'play'} size={30} />
-    </button>
+    <PlayButton size={44} iconSize={30} class="mini-play" />
     <button
       class="icon-btn"
       aria-label="Next"
@@ -91,6 +82,10 @@
     font-size: 13px;
     color: var(--text-2);
     margin-top: 1px;
+  }
+  .mini :global(.mini-play) {
+    --play-bg: transparent;
+    --play-fg: var(--text);
   }
   .icon-btn {
     color: var(--text);

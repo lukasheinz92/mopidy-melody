@@ -18,13 +18,23 @@ Open it at `http://<mopidy-host>:6680/melody/`.
   album/artist/playlist pages, a generic browser for every backend (radio,
   YouTube, folders)
 - **Browse & Search** (one page): the backends' browse tiles, and a search across all
-  backends in parallel above them; results appear as each backend answers.
+  backends in parallel above them; results appear per source as each backend answers
+  (Jellyfin, Local, Invidious, YouTube, Radio, then the rest; songs first for the video
+  sites), and stay there when you leave the page and come back (✕ clears them).
   Tapping a song plays just that song (the queue is kept); each result also has
   inline play now / play next / add to queue buttons
-- **Menu**: Settings → Menu reorders and hides items (shared by all clients, stored
-  on the server); on phones the first 4 are tabs and the rest sit under "More"
+- **Menu**: Settings → Menu reorders and hides the sidebar items; Settings → Phone tab
+  bar picks up to 4 bottom tabs and their order (default Browse, Artists, Rooms,
+  Queue), the rest sit under "More". Both are shared by all clients, stored on the server
+- **Player**: tap play/pause, press and hold it to stop (a ring fills while held);
+  titles too long for their space scroll slowly
 - **Queue**: drag & drop reordering (mouse and touch), remove, shuffle, clear,
   save as an m3u playlist, repeat/single/random/consume modes
+- **Unplayable tracks**: the next tracks in the queue are checked ahead of time
+  (stream resolved and requested, for YouTube/Invidious/SoundCloud), and a track
+  whose stream fails while playing (e.g. HTTP 403) is skipped instead of leaving
+  playback stuck. Failed tracks get a yellow "!" in the queue with the error, and
+  can be retried or removed. Needs no configuration (a Mopidy frontend in the extension)
 - **Playlists**: create, add tracks to, remove tracks from, delete (m3u)
 - **Cover art**: resolved and cached on the server, see [Cover art](#cover-art)
 - **Rooms**: Snapcast per-client volume/mute, group mute, stream selection, renaming

@@ -12,8 +12,10 @@ export const NAV_ITEMS = [
   { id: 'settings', path: '/settings', icon: 'settings', label: 'Settings', required: true },
 ];
 
-/** Bottom tab bar: this many items, then "More" for the rest. */
+/** Bottom tab bar (phones): at most this many items, then "More" for the rest. */
 export const TAB_COUNT = 4;
+/** Tabs until the user picks their own in Settings (prefs.tabs). */
+export const DEFAULT_TABS = ['browse', 'artists', 'rooms', 'queue'];
 
 /** All items available on this server, in the user's order. */
 export function orderedItems(config) {
@@ -31,11 +33,28 @@ export function navItems(config) {
   return orderedItems(config).filter((i) => !isHidden(i));
 }
 
-/** { tabs, more }: the first items as tabs, the rest behind a "More" tab. */
+/** Ids of the tab bar items: the user's choice, or the defaults topped up
+ *  from the menu when one isn't available (e.g. Rooms without Snapcast). */
+export function tabIds(config) {
+  const available = orderedItems(config).map((i) => i.id);
+  const chosen = (prefs.tabs ?? DEFAULT_TABS).filter((id) => available.includes(id));
+  if (!prefs.tabs) {
+    for (const item of navItems(config)) {
+      if (chosen.length >= TAB_COUNT) break;
+      if (!chosen.includes(item.id)) chosen.push(item.id);
+    }
+  }
+  return chosen.slice(0, TAB_COUNT);
+}
+
+/** { tabs, more }: the chosen tabs, the other menu items behind "More". */
 export function tabItems(config) {
-  const items = navItems(config);
-  if (items.length <= TAB_COUNT + 1) return { tabs: items, more: [] };
-  return { tabs: items.slice(0, TAB_COUNT), more: items.slice(TAB_COUNT) };
+  const ids = tabIds(config);
+  const all = orderedItems(config);
+  return {
+    tabs: ids.map((id) => all.find((i) => i.id === id)),
+    more: navItems(config).filter((i) => !ids.includes(i.id)),
+  };
 }
 
 export function isActive(item, path) {

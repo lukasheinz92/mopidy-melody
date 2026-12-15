@@ -9,6 +9,7 @@
   import { openSheet, prompt, confirm } from '../lib/ui.svelte.js';
   import { trackSheet } from '../lib/actions.js';
   import { toast, toastError } from '../lib/toast.svelte.js';
+  import { trackHealth, retryTrack } from '../lib/health.svelte.js';
 
   let { panel = false } = $props();
 
@@ -131,6 +132,25 @@
     );
   }
 
+  // A failed track is skipped by the server; playing it on purpose retries it.
+  async function play(tl) {
+    if (trackHealth(tl.tlid)?.state === 'error') await retryTrack(tl.tlid);
+    controls.play(tl.tlid);
+  }
+
+  function problem(tl, h) {
+    openSheet({
+      title: "Can't be played",
+      subtitle: `${trackTitle(tl.track)} · ${h.error || 'Playback failed'}`,
+      image: trackArt(tl.track),
+      actions: [
+        { icon: 'play', label: 'Try again now', run: () => play(tl) },
+        { icon: 'refresh', label: 'Check again', run: () => retryTrack(tl.tlid) },
+        { icon: 'delete', label: 'Remove from queue', danger: true, run: () => tracklist.remove([tl.tlid]) },
+      ],
+    });
+  }
+
   function scrollToCurrent(node) {
     // Bring the playing track into view when the queue opens.
     queueMicrotask(() => node.querySelector('.current')?.scrollIntoView({ block: 'center' }));
@@ -164,11 +184,13 @@
   {#if items.length}
     <div class="list" use:scrollToCurrent class:dragging={!!drag} style:height="{items.length * ROW}px">
       {#each items as tl, i (tl.tlid)}
+        {@const h = trackHealth(tl.tlid)}
         <div
           class="row"
           class:current={i === currentIndex}
           class:played={currentIndex >= 0 && i < currentIndex}
           class:lifted={drag?.from === i}
+          class:failed={h?.state === 'error'}
           style:top="{i * ROW}px"
           style:transform="translateY({shift(i)}px)"
         >
@@ -182,7 +204,7 @@
           >
             <Icon name="drag" size={20} />
           </button>
-          <button class="main" onclick={() => controls.play(tl.tlid)}>
+          <button class="main" onclick={() => play(tl)}>
             <div class="thumb">
               <Cover src={trackArt(tl.track, 96)} icon="note" />
               {#if i === currentIndex}
@@ -195,6 +217,16 @@
             </div>
             <span class="dur">{duration(tl.track.length)}</span>
           </button>
+          {#if h?.state === 'error'}
+            <button
+              class="icon-btn warn"
+              title="Can't be played: {h.error}"
+              aria-label="Can't be played: {h.error}"
+              onclick={() => problem(tl, h)}><Icon name="warning" size={20} /></button
+            >
+          {:else if h?.state === 'checking'}
+            <span class="checking" title="Checking that it plays…"><span class="mini-spin"></span></span>
+          {/if}
           <button class="icon-btn" aria-label="More" onclick={() => more(tl)}><Icon name="more" size={20} /></button>
           <button class="icon-btn remove" aria-label="Remove" onclick={() => tracklist.remove([tl.tlid])}>
             <Icon name="close" size={18} />
@@ -342,6 +374,29 @@
   }
   .remove {
     opacity: 0;
+  }
+  .warn {
+    color: #eab308;
+  }
+  .failed .meta {
+    opacity: 0.55;
+  }
+  .failed .name {
+    text-decoration: line-through;
+    text-decoration-color: color-mix(in srgb, #eab308 70%, transparent);
+  }
+  .checking {
+    display: grid;
+    place-items: center;
+    width: 40px;
+  }
+  .mini-spin {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    border: 2px solid var(--surface);
+    border-top-color: var(--accent);
+    animation: spin 0.8s linear infinite;
   }
   .row:hover .remove {
     opacity: 1;

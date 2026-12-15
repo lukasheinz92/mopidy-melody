@@ -28,6 +28,7 @@
   import { getConfig } from './lib/api.js';
   import { trackTitle, trackArtist } from './lib/format.js';
   import { trackArt, loadArtOverrides } from './lib/art.svelte.js';
+  import './lib/health.svelte.js'; // queue health polling + "can't be played" toasts
 
   let config = $state(null);
   getConfig().then((c) => (config = c));

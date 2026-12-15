@@ -1,33 +1,36 @@
 <script>
-  // Browse & Search: searches every backend in parallel and shows results as
-  // they arrive; with an empty search field it shows the browse sources.
+  // Browse & Search: searches every backend in parallel and shows results per
+  // source as they arrive; with an empty search field it shows the browse
+  // sources. The search survives leaving the page (lib/search.svelte.js).
   import Card from '../components/Card.svelte';
   import BrowseRoots from '../components/BrowseRoots.svelte';
   import Icon from '../components/Icon.svelte';
   import TrackList from '../components/TrackList.svelte';
-  import { search, playUris, playNow } from '../lib/library.js';
+  import { playUris, playNow } from '../lib/library.js';
   import { artUrl } from '../lib/art.svelte.js';
   import { href, route } from '../lib/router.svelte.js';
   import { player } from '../lib/player.svelte.js';
   import { sourceName, artistNames, year } from '../lib/format.js';
   import { collectionSheet } from '../lib/actions.js';
+  import { searchState as s, runSearch, clearSearch } from '../lib/search.svelte.js';
 
   import { untrack } from 'svelte';
 
   // Schemes that only play URLs or duplicate another backend.
   const SKIP = new Set(['http', 'https', 'mms', 'rtmp', 'rtmps', 'rtsp', 'file', 'm3u', 'yt']);
-  const ORDER = ['local', 'jellyfin'];
+  // Result order; other backends follow alphabetically.
+  const ORDER = ['jellyfin', 'local', 'invidious', 'youtube', 'radiobrowser'];
+  // Video sites: their hits are mostly songs, their "albums" playlists.
+  const SONGS_FIRST = new Set(['invidious', 'youtube', 'ytmusic']);
+  // Per source when searching all of them ("Show all" lifts it).
+  const LIMIT = { artists: 6, albums: 12, tracks: 10 };
 
-  let query = $state(route.params.q || '');
-  let source = $state(route.params.source || 'all');
-  let results = $state({}); // scheme -> { loading, artists, albums, tracks, error }
   let input = $state();
-  let lastSearch = '';
   let timer;
 
   const schemes = $derived(
     player.uriSchemes
-      .filter((s) => !SKIP.has(s))
+      .filter((x) => !SKIP.has(x))
       .sort((a, b) => {
         const ia = ORDER.indexOf(a) + 1 || 99;
         const ib = ORDER.indexOf(b) + 1 || 99;
@@ -35,64 +38,86 @@
       })
   );
 
+  // A #/search?q= link wins over the remembered search; otherwise put the
+  // remembered one back into the address bar.
+  if (route.params.q && route.params.q !== s.query) {
+    s.query = route.params.q;
+    s.source = route.params.source || 'all';
+  } else if (s.query) {
+    syncUrl();
+  }
+
+  function syncUrl() {
+    const q = s.query.trim();
+    history.replaceState(
+      null,
+      '',
+      q ? href('/search', { q, source: s.source === 'all' ? null : s.source }) : href('/browse')
+    );
+  }
+
   function run(force = false) {
-    const q = query.trim();
-    if (q.length < 2 || !schemes.length) return;
-    const key = q + '|' + source;
-    if (!force && key === lastSearch) return;
-    lastSearch = key;
-    history.replaceState(null, '', href('/search', { q, source: source === 'all' ? null : source }));
-    const targets = source === 'all' ? schemes : [source];
-    results = Object.fromEntries(targets.map((s) => [s, { loading: true }]));
-    for (const s of targets) {
-      search(q, s)
-        .then((list) => {
-          if (lastSearch !== key) return;
-          const merged = { artists: [], albums: [], tracks: [] };
-          for (const r of list || []) {
-            merged.artists.push(...(r.artists || []));
-            merged.albums.push(...(r.albums || []));
-            merged.tracks.push(...(r.tracks || []));
-          }
-          results[s] = merged;
-        })
-        .catch((e) => {
-          if (lastSearch === key) results[s] = { error: e.message, artists: [], albums: [], tracks: [] };
-        });
-    }
+    if (runSearch(schemes, force)) syncUrl();
   }
 
   function typed() {
     clearTimeout(timer);
-    if (!query.trim()) {
-      // Cleared: back to browsing.
-      lastSearch = '';
-      results = {};
-      history.replaceState(null, '', href('/browse'));
+    if (!s.query.trim()) {
+      clearSearch(); // back to browsing
+      syncUrl();
       return;
     }
     timer = setTimeout(run, 500);
   }
 
+  function clear() {
+    clearTimeout(timer);
+    clearSearch();
+    syncUrl();
+    input?.focus();
+  }
+
   $effect(() => {
     // Run once schemes are known (e.g. when opening a shared #/search?q= link).
-    if (schemes.length) untrack(() => query && run());
+    if (schemes.length) untrack(() => s.query && run());
   });
 
   // Focus only when search was asked for (the "/" shortcut, a #/search link);
   // opening the page on a phone shouldn't pop up the keyboard.
   $effect(() => {
-    if (!query && route.path === '/search') input?.focus();
+    if (!s.query && route.path === '/search') input?.focus();
   });
 
-  const entries = $derived(Object.entries(results));
-  const loading = $derived(entries.some(([, r]) => r.loading));
-  const artists = $derived(entries.flatMap(([, r]) => (r.artists || []).slice(0, 12)).filter((a) => a.uri));
-  const albums = $derived(entries.flatMap(([, r]) => (r.albums || []).slice(0, 18)).filter((a) => a.uri));
-  const trackGroups = $derived(entries.filter(([, r]) => r.tracks?.length));
-  const nothing = $derived(
-    !loading && entries.length && !artists.length && !albums.length && !trackGroups.length
+  const entries = $derived(
+    Object.entries(s.results).sort(
+      ([a], [b]) => (ORDER.indexOf(a) + 1 || 99) - (ORDER.indexOf(b) + 1 || 99) || a.localeCompare(b)
+    )
   );
+  const loading = $derived(entries.some(([, r]) => r.loading));
+  const nothing = $derived(
+    !loading &&
+      entries.length &&
+      entries.every(([, r]) => !r.artists?.length && !r.albums?.length && !r.tracks?.length)
+  );
+
+  function sections(scheme, r) {
+    const list = {
+      artists: (r.artists || []).filter((a) => a.uri),
+      albums: (r.albums || []).filter((a) => a.uri),
+      tracks: r.tracks || [],
+    };
+    const kinds = SONGS_FIRST.has(scheme) ? ['tracks', 'albums', 'artists'] : ['artists', 'albums', 'tracks'];
+    return kinds
+      .filter((kind) => list[kind].length)
+      .map((kind) => {
+        const all = list[kind];
+        const open = s.source !== 'all' || s.expanded[scheme + ':' + kind];
+        const shown = open ? all.slice(0, kind === 'tracks' ? 100 : 48) : all.slice(0, LIMIT[kind]);
+        return { kind, all, shown, more: all.length - shown.length };
+      });
+  }
+
+  const TITLES = { artists: 'Artists', albums: 'Albums', tracks: 'Songs' };
 </script>
 
 <div class="page">
@@ -101,79 +126,90 @@
     <Icon name="search" size={22} />
     <input
       bind:this={input}
-      bind:value={query}
+      bind:value={s.query}
       oninput={typed}
       placeholder="Artists, albums, songs, radio…"
       enterkeyhint="search"
       type="search"
     />
     {#if loading}<span class="mini-spin"></span>{/if}
+    {#if s.query}
+      <button type="button" class="clear" onclick={clear} aria-label="Clear search" title="Clear search">
+        <Icon name="close" size={20} />
+      </button>
+    {/if}
   </form>
 
   {#if entries.length}
     <div class="chips">
-      {#each ['all', ...schemes] as s (s)}
+      {#each ['all', ...schemes] as x (x)}
         <button
           class="chip"
-          class:active={source === s}
+          class:active={s.source === x}
           onclick={() => {
-            source = s;
+            s.source = x;
             run(true);
-          }}>{s === 'all' ? 'All' : sourceName(s)}</button
+          }}>{x === 'all' ? 'All' : sourceName(x)}</button
         >
       {/each}
     </div>
   {/if}
 
-  {#if artists.length}
-    <h2 class="section-title">Artists</h2>
-    <div class="grid">
-      {#each artists.slice(0, 12) as a (a.uri)}
-        <Card
-          href={href('/artist', { uri: a.uri, name: a.name })}
-          image={artUrl(a.uri, { kind: 'artist', artist: a.name })}
-          title={a.name}
-          subtitle={sourceName(a.uri)}
-          round
-          icon="artist"
-        />
-      {/each}
-    </div>
-  {/if}
-
-  {#if albums.length}
-    <h2 class="section-title">Albums</h2>
-    <div class="grid">
-      {#each albums.slice(0, 24) as a (a.uri)}
-        <Card
-          href={href('/album', { uri: a.uri, name: a.name })}
-          image={artUrl(a.uri, { kind: 'album', artist: a.artists?.[0]?.name, album: a.name })}
-          title={a.name}
-          subtitle={[artistNames(a.artists), year(a.date), source === 'all' ? sourceName(a.uri) : '']
-            .filter(Boolean)
-            .join(' · ')}
-          onplay={() => playUris([a.uri])}
-          sheet={() => collectionSheet({ uri: a.uri, name: a.name, subtitle: artistNames(a.artists) })}
-        />
-      {/each}
-    </div>
-  {/if}
-
-  {#each trackGroups as [s, r] (s)}
-    <h2 class="section-title">
-      Songs {#if trackGroups.length > 1 || source === 'all'}<span class="badge">{sourceName(s)}</span>{/if}
-    </h2>
-    <!-- A tap plays just that song: queueing the whole result list means a
-         slow lookup for every hit on remote backends (YouTube, Invidious). -->
-    <TrackList tracks={r.tracks.slice(0, 50)} quick ontap={(t) => playNow([t.uri])} />
-  {/each}
-
-  {#each entries.filter(([, r]) => r.error) as [s, r] (s)}
-    <div class="error muted">{sourceName(s)}: {r.error}</div>
+  {#each entries as [scheme, r] (scheme)}
+    {@const secs = r.loading ? [] : sections(scheme, r)}
+    {#if r.loading || secs.length || r.error}
+      <section class="source">
+        <h2 class="source-title">
+          {sourceName(scheme)}
+          {#if r.loading}<span class="mini-spin"></span>{/if}
+        </h2>
+        {#if r.error}
+          <div class="error muted">{r.error}</div>
+        {/if}
+        {#each secs as sec (sec.kind)}
+          <h3 class="kind">{TITLES[sec.kind]}</h3>
+          {#if sec.kind === 'artists'}
+            <div class="grid">
+              {#each sec.shown as a (a.uri)}
+                <Card
+                  href={href('/artist', { uri: a.uri, name: a.name })}
+                  image={artUrl(a.uri, { kind: 'artist', artist: a.name })}
+                  title={a.name}
+                  round
+                  icon="artist"
+                />
+              {/each}
+            </div>
+          {:else if sec.kind === 'albums'}
+            <div class="grid">
+              {#each sec.shown as a (a.uri)}
+                <Card
+                  href={href('/album', { uri: a.uri, name: a.name })}
+                  image={artUrl(a.uri, { kind: 'album', artist: a.artists?.[0]?.name, album: a.name })}
+                  title={a.name}
+                  subtitle={[artistNames(a.artists), year(a.date)].filter(Boolean).join(' · ')}
+                  onplay={() => playUris([a.uri])}
+                  sheet={() => collectionSheet({ uri: a.uri, name: a.name, subtitle: artistNames(a.artists) })}
+                />
+              {/each}
+            </div>
+          {:else}
+            <!-- A tap plays just that song: queueing the whole result list means a
+                 slow lookup for every hit on remote backends (YouTube, Invidious). -->
+            <TrackList tracks={sec.shown} quick ontap={(t) => playNow([t.uri])} />
+          {/if}
+          {#if sec.more > 0}
+            <button class="show-all" onclick={() => (s.expanded[scheme + ':' + sec.kind] = true)}>
+              Show all {sec.all.length} {TITLES[sec.kind].toLowerCase()}
+            </button>
+          {/if}
+        {/each}
+      </section>
+    {/if}
   {/each}
 
   {#if nothing}
-    <div class="empty"><Icon name="search" size={48} /><div>No results for “{query}”</div></div>
+    <div class="empty"><Icon name="search" size={48} /><div>No results for “{s.query}”</div></div>
   {:else if !entries.length}
     <BrowseRoots />
   {/if}
@@ -186,7 +222,21 @@
     font-size: 16px;
   }
   .big input::-webkit-search-cancel-button {
-    filter: grayscale(1);
+    display: none;
+  }
+  .clear {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    margin-right: -6px;
+    border-radius: 50%;
+    color: var(--text-2);
+    flex-shrink: 0;
+  }
+  .clear:hover {
+    background: var(--surface-hover);
+    color: var(--text);
   }
   .mini-spin {
     width: 18px;
@@ -195,14 +245,45 @@
     border: 2px solid var(--surface);
     border-top-color: var(--accent);
     animation: spin 0.8s linear infinite;
+    flex-shrink: 0;
   }
-  .section-title {
+  .source {
+    margin-top: 8px;
+    padding-top: 6px;
+  }
+  .source + .source {
+    border-top: 1px solid var(--border);
+    margin-top: 22px;
+  }
+  .source-title {
     display: flex;
     align-items: center;
     gap: 10px;
+    font-size: clamp(19px, 2.4vw, 23px);
+    font-weight: 750;
+    margin: 12px 0 4px;
+  }
+  .kind {
+    font-size: 12.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-3);
+    font-weight: 700;
+    margin: 14px 0 8px;
+  }
+  .show-all {
+    margin: 8px 0 4px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--accent-text);
+  }
+  .show-all:hover {
+    background: var(--accent-soft);
   }
   .error {
     font-size: 13px;
-    margin-top: 12px;
+    margin-top: 4px;
   }
 </style>

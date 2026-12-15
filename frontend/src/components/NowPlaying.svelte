@@ -3,6 +3,8 @@
   import Cover from './Cover.svelte';
   import Icon from './Icon.svelte';
   import Slider from './Slider.svelte';
+  import PlayButton from './PlayButton.svelte';
+  import Marquee from './Marquee.svelte';
   import { player, controls, position, currentTrack } from '../lib/player.svelte.js';
   import { trackArt } from '../lib/art.svelte.js';
   import { duration, artistNames, trackTitle, trackArtist, sourceName, year } from '../lib/format.js';
@@ -86,18 +88,20 @@
 
       <div class="panel">
         <div class="titles">
-          <h1>{player.streamTitle || trackTitle(track)}</h1>
+          <h1><Marquee text={player.streamTitle || trackTitle(track)} /></h1>
           <div class="artist">
             {#if player.streamTitle}
-              {track.name}
+              <Marquee text={track.name} />
             {:else}
-              {#if !track.artists?.length}{trackArtist(track)}{/if}
-              {#each track.artists || [] as a, i}
-                {#if i},&nbsp;{/if}
-                {#if a.uri}
-                  <button class="link" onclick={() => go('/artist', { uri: a.uri, name: a.name })}>{a.name}</button>
-                {:else}{a.name}{/if}
-              {/each}
+              <Marquee text={trackArtist(track)}>
+                {#if !track.artists?.length}{trackArtist(track)}{/if}
+                {#each track.artists || [] as a, i}
+                  {#if i},&nbsp;{/if}
+                  {#if a.uri}
+                    <button class="link" onclick={() => go('/artist', { uri: a.uri, name: a.name })}>{a.name}</button>
+                  {:else}{a.name}{/if}
+                {/each}
+              </Marquee>
             {/if}
           </div>
           {#if track.album?.name}
@@ -134,15 +138,7 @@
           <button class="icon-btn big" onclick={() => controls.previous()} aria-label="Previous">
             <Icon name="previous" size={36} />
           </button>
-          <button class="play" onclick={() => controls.toggle()} aria-label="Play/Pause">
-            <Icon name={player.state === 'playing' ? 'pause' : 'play'} size={38} />
-          </button>
-          <button
-            class="icon-btn"
-            onclick={() => controls.stop()}
-            disabled={player.state === 'stopped'}
-            aria-label="Stop"><Icon name="stop" /></button
-          >
+          <PlayButton size={72} iconSize={38} class="np-play" />
           <button class="icon-btn big" onclick={() => controls.next()} aria-label="Next">
             <Icon name="next" size={36} />
           </button>
@@ -284,12 +280,8 @@
     font-size: clamp(22px, 3vw, 34px);
     font-weight: 800;
     letter-spacing: -0.02em;
-    line-height: 1.15;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
+    line-height: 1.2;
+    min-width: 0;
   }
   .artist {
     margin-top: 8px;
@@ -338,19 +330,13 @@
   .icon-btn.active {
     color: color-mix(in srgb, var(--accent) 60%, #fff);
   }
-  .play {
-    display: grid;
-    place-items: center;
-    width: 72px;
-    height: 72px;
-    border-radius: 50%;
-    background: #fff;
-    color: #111;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
-    transition: transform 0.15s var(--ease);
+  .controls :global(.np-play) {
+    --play-bg: #fff;
+    --play-fg: #111;
+    --ring: #fff;
   }
-  .play:active {
-    transform: scale(0.94);
+  .controls :global(.np-play .play) {
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
   }
   .volume {
     display: flex;

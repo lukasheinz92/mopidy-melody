@@ -38,10 +38,14 @@ class Extension(ext.Extension):
         return schema
 
     def setup(self, registry: ext.Registry) -> None:
+        from .frontend import HealthFrontend
+
         registry.add("http:app", {"name": self.ext_name, "factory": factory})
+        registry.add("frontend", HealthFrontend)
 
 
 def factory(config: dict[str, Any], core: CoreProxy) -> list[tuple]:
+    from . import health
     from .art import ArtResolver
     from .scan import LocalScanner
     from .web import Prefs, make_handlers
@@ -55,5 +59,11 @@ def factory(config: dict[str, Any], core: CoreProxy) -> list[tuple]:
     local = config.get("local") or {}
     scanner = LocalScanner() if local.get("enabled") else None
     return make_handlers(
-        config, core, resolver, Prefs(data_dir / "prefs.json"), scanner
+        config,
+        core,
+        resolver,
+        Prefs(data_dir / "prefs.json"),
+        scanner,
+        # The frontend actor may start after the web app; look it up per request.
+        health.instance,
     )

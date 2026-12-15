@@ -15,7 +15,13 @@ export default defineConfig({
   },
   server: {
     proxy: {
-      '/mopidy': { target, ws: true, changeOrigin: true },
+      '/mopidy': {
+        target,
+        ws: true,
+        changeOrigin: true,
+        // Mopidy refuses WebSockets from other origins (http/allowed_origins).
+        configure: (proxy) => proxy.on('proxyReqWs', (req) => req.setHeader('origin', target)),
+      },
       '/api': { target: `${target}/melody`, changeOrigin: true },
     },
   },

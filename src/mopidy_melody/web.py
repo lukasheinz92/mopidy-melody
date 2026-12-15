@@ -13,9 +13,12 @@ import tornado.web
 from . import __version__
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from mopidy.core import CoreProxy
 
     from .art import ArtResolver
+    from .health import QueueHealth
     from .scan import LocalScanner
 
 logger = logging.getLogger(__name__)
@@ -65,6 +68,7 @@ def make_handlers(
     resolver: ArtResolver,
     prefs: Prefs,
     scanner: LocalScanner | None = None,
+    health: Callable[[], QueueHealth | None] = lambda: None,
 ) -> list[tuple]:
     cfg = config["melody"]
     http_cfg = config.get("http") or {}
@@ -75,6 +79,7 @@ def make_handlers(
         (r"/api/config", ConfigHandler, {"config": config, "scanner": scanner}),
         (r"/api/prefs", PrefsHandler, {**common, "prefs": prefs}),
         (r"/api/local/scan", LocalScanHandler, {**common, "scanner": scanner}),
+        (r"/api/queue/health", QueueHealthHandler, {**common, "health": health}),
         (r"/api/art", ArtHandler, {"resolver": resolver}),
         (r"/api/art/clear", ArtClearHandler, art),
         (r"/api/art/overrides", ArtOverridesHandler, art),
@@ -159,6 +164,33 @@ class LocalScanHandler(_ApiHandler):
         if not started:
             raise tornado.web.HTTPError(409, "A scan is already running")
         self.write_json(self.scanner.status())
+
+
+class QueueHealthHandler(_ApiHandler):
+    """GET: probe results per tlid. POST {"retry": tlid}: forget one, probe again."""
+
+    def initialize(
+        self, health: Callable[[], QueueHealth | None], origins: set[str]
+    ) -> None:
+        self.health = health()
+        self.origins = origins
+
+    def get(self) -> None:
+        if self.health is None:
+            self.write_json({"version": 0, "tracks": {}})
+            return
+        self.write_json(self.health.snapshot())
+
+    def post(self) -> None:
+        self.check_same_origin()
+        if self.health is None:
+            raise tornado.web.HTTPError(503, "Queue health is not running")
+        try:
+            tlid = int(json.loads(self.request.body or b"{}")["retry"])
+        except (ValueError, KeyError, TypeError) as e:
+            raise tornado.web.HTTPError(400, 'Expected {"retry": tlid}') from e
+        self.health.retry(tlid)
+        self.write_json(self.health.snapshot())
 
 
 class ArtHandler(_ApiHandler):

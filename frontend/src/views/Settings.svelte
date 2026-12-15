@@ -7,7 +7,7 @@
   import { invalidate } from '../lib/library.js';
   import { toast, toastError } from '../lib/toast.svelte.js';
   import { sourceName } from '../lib/format.js';
-  import { orderedItems, isHidden, TAB_COUNT } from '../lib/nav.js';
+  import { orderedItems, isHidden, tabIds, TAB_COUNT } from '../lib/nav.js';
   import { prefs, persistPrefs } from '../lib/prefs.svelte.js';
   import { artState } from '../lib/art.svelte.js';
 
@@ -35,9 +35,31 @@
   }
 
   const menu = $derived(orderedItems(config));
-  // Position among visible items, to mark which ones fit in the mobile tab bar.
-  const visibleIndex = $derived(menu.filter((i) => !isHidden(i)).map((i) => i.id));
-  const visibleCount = $derived(visibleIndex.length);
+
+  // ---- phone tab bar
+  const tabs = $derived(tabIds(config).map((id) => menu.find((i) => i.id === id)).filter(Boolean));
+  const addable = $derived(menu.filter((i) => !tabs.includes(i)));
+
+  function setTabs(ids) {
+    prefs.tabs = ids;
+    persistPrefs();
+  }
+  function moveTab(index, delta) {
+    const ids = tabs.map((i) => i.id);
+    const [id] = ids.splice(index, 1);
+    ids.splice(index + delta, 0, id);
+    setTabs(ids);
+  }
+  const removeTab = (index) => setTabs(tabs.filter((_, i) => i !== index).map((i) => i.id));
+  function addTab(e) {
+    const id = e.currentTarget.value;
+    e.currentTarget.value = '';
+    if (id) setTabs([...tabs.map((i) => i.id), id]);
+  }
+  function resetTabs() {
+    prefs.tabs = null;
+    persistPrefs();
+  }
 
   function move(index, delta) {
     const ids = menu.map((i) => i.id);
@@ -103,21 +125,14 @@
   <section>
     <h2>Menu</h2>
     <div class="hint menu-hint">
-      Shared by all devices. On phones the first {TAB_COUNT} visible items are tabs{visibleCount >
-      TAB_COUNT + 1
-        ? ', the rest are under “More”'
-        : ''}.
+      Sidebar on wide screens, and the order under “More” on phones. Shared by all devices.
     </div>
     <div class="menu">
       {#each menu as item, i (item.id)}
         {@const hidden = isHidden(item)}
-        {@const pos = visibleIndex.indexOf(item.id)}
         <div class="menu-row" class:hidden>
           <Icon name={item.icon} size={20} />
           <span class="menu-label">{item.label}</span>
-          {#if !hidden && visibleCount > TAB_COUNT + 1}
-            <span class="badge">{pos < TAB_COUNT ? 'Tab' : 'More'}</span>
-          {/if}
           <button
             class="icon-btn"
             onclick={() => toggle(item)}
@@ -144,6 +159,52 @@
     <div class="row">
       <div class="label">Default menu</div>
       <button class="btn" onclick={resetMenu}><Icon name="undo" size={18} /> Reset</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>Phone tab bar</h2>
+    <div class="hint menu-hint">
+      Up to {TAB_COUNT} tabs at the bottom of the screen on phones, in this order; everything else is under
+      “More”. Shared by all devices.
+    </div>
+    <div class="menu">
+      {#each tabs as item, i (item.id)}
+        <div class="menu-row">
+          <Icon name={item.icon} size={20} />
+          <span class="menu-label">{item.short || item.label}</span>
+          <button class="icon-btn" onclick={() => removeTab(i)} disabled={tabs.length === 1} aria-label="Remove {item.label} tab">
+            <Icon name="close" size={20} />
+          </button>
+          <button class="icon-btn" onclick={() => moveTab(i, -1)} disabled={i === 0} aria-label="Move {item.label} left">
+            <Icon name="up" size={20} />
+          </button>
+          <button
+            class="icon-btn"
+            onclick={() => moveTab(i, 1)}
+            disabled={i === tabs.length - 1}
+            aria-label="Move {item.label} right"
+          >
+            <Icon name="chevronDown" size={20} />
+          </button>
+        </div>
+      {/each}
+      <div class="menu-row more-row">
+        <Icon name="more" size={20} />
+        <span class="menu-label">More</span>
+        <span class="hint">always last</span>
+      </div>
+    </div>
+    <div class="row">
+      <div class="label">Add a tab</div>
+      <select onchange={addTab} disabled={tabs.length >= TAB_COUNT || !addable.length} aria-label="Add a tab">
+        <option value="">{tabs.length >= TAB_COUNT ? `Full (${TAB_COUNT} tabs)` : 'Choose…'}</option>
+        {#each addable as item (item.id)}<option value={item.id}>{item.label}</option>{/each}
+      </select>
+    </div>
+    <div class="row">
+      <div class="label">Default tabs<div class="hint">Browse, Artists, Rooms, Queue</div></div>
+      <button class="btn" onclick={resetTabs} disabled={!prefs.tabs}><Icon name="undo" size={18} /> Reset</button>
     </div>
   </section>
 
@@ -320,6 +381,10 @@
   .menu-label {
     flex: 1;
     font-weight: 600;
+  }
+  .more-row {
+    padding: 12px 0 12px 4px;
+    opacity: 0.6;
   }
   .menu-row.hidden .menu-label,
   .menu-row.hidden > :global(svg) {

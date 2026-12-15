@@ -74,6 +74,17 @@ export function setArtOverride(uri, image) {
 export const removeArtOverride = (uri) =>
   fetch('api/art/override?' + new URLSearchParams({ uri }), { method: 'DELETE' }).then(json);
 
+// ----------------------------------------------------------- queue health
+
+export const getQueueHealth = () => fetch('api/queue/health').then(json);
+
+export const retryQueueTrack = (tlid) =>
+  fetch('api/queue/health', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ retry: tlid }),
+  }).then(json);
+
 // ------------------------------------------------------------- local scan
 
 export const getScanStatus = () => fetch('api/local/scan').then(json);

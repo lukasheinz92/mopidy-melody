@@ -69,6 +69,12 @@ class WebTest(AsyncHTTPTestCase):
         body = json.dumps({"method": "Server.GetStatus"})
         assert self.fetch("/api/snapcast", method="POST", body=body).code == 404
 
+    def test_queue_health_without_frontend(self):
+        resp = self.fetch("/api/queue/health")
+        assert json.loads(resp.body) == {"version": 0, "tracks": {}}
+        body = json.dumps({"retry": 1})
+        assert self.fetch("/api/queue/health", method="POST", body=body).code == 503
+
     def test_prefs_roundtrip(self):
         assert json.loads(self.fetch("/api/prefs").body) == {}
         prefs = {"nav": {"order": ["browse", "search"], "hidden": ["rooms"]}}
