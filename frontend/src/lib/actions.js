@@ -5,6 +5,7 @@ import {
   addToQueue,
   createPlaylist,
   playNext,
+  playArtist,
   playNow,
   playUris,
   shuffleUris,
@@ -91,7 +92,7 @@ export function collectionSheet({ uri, name, subtitle, kind = 'album', uris }) {
     subtitle,
     image: artUrl(uri, { kind }),
     actions: [
-      { icon: 'play', label: 'Play', run: () => playUris(list) },
+      { icon: 'play', label: 'Play', run: () => (kind === 'artist' && !uris ? playArtist(uri) : playUris(list)) },
       { icon: 'shuffle', label: 'Shuffle', run: () => shuffleUris(list) },
       { icon: 'playNext', label: 'Play next', run: () => playNext(list) },
       { icon: 'queue', label: 'Add to queue', run: () => addToQueue(list) },

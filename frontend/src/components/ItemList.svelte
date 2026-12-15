@@ -1,7 +1,7 @@
 <script>
-  // Albums as rows that look like the song rows of a search: cover, title,
-  // artist · year and a play button. A tap opens the album; right-click /
-  // long-press opens its menu.
+  // Albums, artists, … as rows that look like the song rows of a search:
+  // cover, title, subtitle and a play button. A tap opens the item;
+  // right-click / long-press opens its menu.
   import Marquee from './Marquee.svelte';
   import Cover from './Cover.svelte';
   import Icon from './Icon.svelte';
@@ -11,6 +11,8 @@
     items = [], // [{ uri, href, image, title, subtitle }]
     onplay, // (item) => Promise
     sheet, // (item) => sheet
+    round = false, // round covers (artists)
+    icon = 'album', // placeholder icon
   } = $props();
 
   let busy = $state({});
@@ -37,7 +39,7 @@
 <div class="albums">
   {#each items as item (item.uri)}
     <a class="row" href={item.href} oncontextmenu={(e) => more(e, item)}>
-      <div class="thumb"><Cover src={item.image} icon="album" /></div>
+      <div class="thumb" class:round><Cover src={item.image} {round} {icon} /></div>
       <div class="meta">
         <div class="name"><Marquee text={item.title} /></div>
         {#if item.subtitle}<div class="sub"><Marquee text={item.subtitle} /></div>{/if}
@@ -77,7 +79,7 @@
   .thumb {
     width: 44px;
   }
-  .thumb :global(.cover) {
+  .thumb:not(.round) :global(.cover) {
     border-radius: 6px;
   }
   .meta {

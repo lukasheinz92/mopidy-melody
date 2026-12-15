@@ -107,6 +107,17 @@ export async function playUris(uris, index = 0) {
   }
 }
 
+/** Play an artist: its albums when the backend lists them, else the artist itself. */
+export async function playArtist(uri) {
+  let albums = [];
+  try {
+    albums = ((await browse(uri)) || []).filter((r) => r.type === 'album').map((r) => r.uri);
+  } catch {
+    // not browsable: try the artist URI
+  }
+  return playUris(albums.length ? albums : [uri]);
+}
+
 /** Insert after the current track and start playing it right away. */
 export async function playNow(uris) {
   try {

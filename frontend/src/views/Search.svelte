@@ -2,12 +2,11 @@
   // Browse & Search: searches every backend in parallel and shows results per
   // source as they arrive; with an empty search field it shows the browse
   // sources. The search survives leaving the page (lib/search.svelte.js).
-  import Card from '../components/Card.svelte';
-  import AlbumList from '../components/AlbumList.svelte';
+  import ItemList from '../components/ItemList.svelte';
   import BrowseRoots from '../components/BrowseRoots.svelte';
   import Icon from '../components/Icon.svelte';
   import TrackList from '../components/TrackList.svelte';
-  import { playUris, playNow } from '../lib/library.js';
+  import { playUris, playNow, playArtist } from '../lib/library.js';
   import { artUrl } from '../lib/art.svelte.js';
   import { href, route, onLeave } from '../lib/router.svelte.js';
   import { player } from '../lib/player.svelte.js';
@@ -24,7 +23,7 @@
   // Video sites: their hits are mostly songs, their "albums" playlists.
   const SONGS_FIRST = new Set(['invidious', 'youtube', 'ytmusic']);
   // Per source when searching all of them ("Show all" lifts it).
-  const LIMIT = { artists: 6, albums: 10, tracks: 10 };
+  const LIMIT = { artists: 5, albums: 10, tracks: 10 };
 
   let input = $state();
   let timer;
@@ -121,7 +120,7 @@
       .map((kind) => {
         const all = list[kind];
         const open = s.source !== 'all' || s.expanded[scheme + ':' + kind];
-        const shown = open ? all.slice(0, kind === 'artists' ? 48 : 100) : all.slice(0, LIMIT[kind]);
+        const shown = open ? all.slice(0, 100) : all.slice(0, LIMIT[kind]);
         return { kind, all, shown, more: all.length - shown.length };
       });
   }
@@ -189,19 +188,21 @@
         {#each secs as sec (sec.kind)}
           <h3 class="kind">{TITLES[sec.kind]}</h3>
           {#if sec.kind === 'artists'}
-            <div class="grid">
-              {#each sec.shown as a (a.uri)}
-                <Card
-                  href={href('/artist', { uri: a.uri, name: a.name })}
-                  image={artUrl(a.uri, { kind: 'artist', artist: a.name })}
-                  title={a.name}
-                  round
-                  icon="artist"
-                />
-              {/each}
-            </div>
+            <ItemList
+              round
+              icon="artist"
+              items={sec.shown.map((a) => ({
+                uri: a.uri,
+                href: href('/artist', { uri: a.uri, name: a.name }),
+                image: artUrl(a.uri, { kind: 'artist', artist: a.name }),
+                title: a.name,
+                subtitle: 'Artist',
+              }))}
+              onplay={(a) => playArtist(a.uri)}
+              sheet={(a) => collectionSheet({ uri: a.uri, name: a.title, kind: 'artist' })}
+            />
           {:else if sec.kind === 'albums'}
-            <AlbumList
+            <ItemList
               items={sec.shown.map((a) => ({
                 uri: a.uri,
                 href: href('/album', { uri: a.uri, name: a.name }),

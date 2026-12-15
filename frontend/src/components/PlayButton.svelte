@@ -17,7 +17,10 @@
   const circumference = $derived(2 * Math.PI * r);
 
   function down(e) {
+    stopped = false; // a hold that ended without a click (touch) must not swallow the next tap
     if (e.button !== 0 || !canStop) return;
+    // Keep receiving this pointer even if the finger drifts off the button.
+    e.currentTarget.setPointerCapture?.(e.pointerId);
     stopped = false;
     holding = true;
     clearTimeout(timer);
@@ -88,7 +91,7 @@
     background: var(--play-bg, var(--text));
     color: var(--play-fg, var(--bg));
     transition: transform 0.15s var(--ease);
-    touch-action: manipulation;
+    touch-action: none;
     -webkit-touch-callout: none;
     user-select: none;
   }

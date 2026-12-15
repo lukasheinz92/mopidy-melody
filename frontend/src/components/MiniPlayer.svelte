@@ -55,6 +55,11 @@
     box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
     overflow: hidden;
     cursor: pointer;
+    /* A long press (hold play to stop) must not start a text selection,
+       which cancels the press on phones. */
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
   }
   .progress {
     position: absolute;
