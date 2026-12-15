@@ -3,12 +3,13 @@
   // source as they arrive; with an empty search field it shows the browse
   // sources. The search survives leaving the page (lib/search.svelte.js).
   import Card from '../components/Card.svelte';
+  import AlbumList from '../components/AlbumList.svelte';
   import BrowseRoots from '../components/BrowseRoots.svelte';
   import Icon from '../components/Icon.svelte';
   import TrackList from '../components/TrackList.svelte';
   import { playUris, playNow } from '../lib/library.js';
   import { artUrl } from '../lib/art.svelte.js';
-  import { href, route, navigate, onLeave } from '../lib/router.svelte.js';
+  import { href, route, onLeave } from '../lib/router.svelte.js';
   import { player } from '../lib/player.svelte.js';
   import { sourceName, artistNames, year } from '../lib/format.js';
   import { collectionSheet } from '../lib/actions.js';
@@ -23,7 +24,7 @@
   // Video sites: their hits are mostly songs, their "albums" playlists.
   const SONGS_FIRST = new Set(['invidious', 'youtube', 'ytmusic']);
   // Per source when searching all of them ("Show all" lifts it).
-  const LIMIT = { artists: 6, albums: 12, tracks: 10 };
+  const LIMIT = { artists: 6, albums: 10, tracks: 10 };
 
   let input = $state();
   let timer;
@@ -120,9 +121,15 @@
       .map((kind) => {
         const all = list[kind];
         const open = s.source !== 'all' || s.expanded[scheme + ':' + kind];
-        const shown = open ? all.slice(0, kind === 'tracks' ? 100 : 48) : all.slice(0, LIMIT[kind]);
+        const shown = open ? all.slice(0, kind === 'artists' ? 48 : 100) : all.slice(0, LIMIT[kind]);
         return { kind, all, shown, more: all.length - shown.length };
       });
+  }
+
+  function pick(source) {
+    s.source = source;
+    run(true);
+    document.querySelector('main')?.scrollTo({ top: 0 });
   }
 
   const TITLES = { artists: 'Artists', albums: 'Albums', tracks: 'Songs' };
@@ -154,10 +161,7 @@
         <button
           class="chip"
           class:active={s.source === x}
-          onclick={() => {
-            s.source = x;
-            run(true);
-          }}>{x === 'all' ? 'All' : sourceName(x)}</button
+          onclick={() => pick(x)}>{x === 'all' ? 'All' : sourceName(x)}</button
         >
       {/each}
     </div>
@@ -168,7 +172,15 @@
     {#if r.loading || secs.length || r.error}
       <section class="source">
         <h2 class="source-title">
-          {sourceName(scheme)}
+          {#if s.source === 'all' && entries.length > 1}
+            <!-- Show only this source, with everything it returned. -->
+            <button class="source-link" onclick={() => pick(scheme)} title="Only {sourceName(scheme)}">
+              {sourceName(scheme)}
+              <Icon name="chevronRight" size={22} />
+            </button>
+          {:else}
+            {sourceName(scheme)}
+          {/if}
           {#if r.loading}<span class="mini-spin"></span>{/if}
         </h2>
         {#if r.error}
@@ -189,27 +201,18 @@
               {/each}
             </div>
           {:else if sec.kind === 'albums'}
-            <div class="grid">
-              {#each sec.shown as a (a.uri)}
-                <!-- Like the song rows: a tap opens the menu (with "Open album"),
-                     the always-visible button plays. -->
-                <Card
-                  quick
-                  href={href('/album', { uri: a.uri, name: a.name })}
-                  image={artUrl(a.uri, { kind: 'album', artist: a.artists?.[0]?.name, album: a.name })}
-                  title={a.name}
-                  subtitle={[artistNames(a.artists), year(a.date)].filter(Boolean).join(' · ')}
-                  onplay={() => playUris([a.uri])}
-                  sheet={() =>
-                    collectionSheet({
-                      uri: a.uri,
-                      name: a.name,
-                      subtitle: artistNames(a.artists),
-                      open: () => navigate('/album', { uri: a.uri, name: a.name }),
-                    })}
-                />
-              {/each}
-            </div>
+            <AlbumList
+              items={sec.shown.map((a) => ({
+                uri: a.uri,
+                href: href('/album', { uri: a.uri, name: a.name }),
+                image: artUrl(a.uri, { kind: 'album', artist: a.artists?.[0]?.name, album: a.name }),
+                title: a.name,
+                subtitle: [artistNames(a.artists), year(a.date)].filter(Boolean).join(' · '),
+                artists: artistNames(a.artists),
+              }))}
+              onplay={(a) => playUris([a.uri])}
+              sheet={(a) => collectionSheet({ uri: a.uri, name: a.title, subtitle: a.artists })}
+            />
           {:else}
             <!-- A tap plays just that song: queueing the whole result list means a
                  slow lookup for every hit on remote backends (YouTube, Invidious). -->
@@ -279,6 +282,17 @@
     font-size: clamp(19px, 2.4vw, 23px);
     font-weight: 750;
     margin: 12px 0 4px;
+  }
+  .source-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    font: inherit;
+    color: inherit;
+    border-radius: var(--radius-sm);
+  }
+  .source-link:hover {
+    color: var(--accent-text);
   }
   .kind {
     font-size: 12.5px;

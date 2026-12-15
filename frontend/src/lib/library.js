@@ -67,14 +67,17 @@ export const playlistSchemes = () =>
 
 const isPlaylistUri = (uri) => uri.startsWith('m3u:') || /^[a-z]+:playlist:/.test(uri);
 
-/** Playlists can't be added via the library; expand them to their items. */
+/** Playlists of a playlist backend (Jellyfin, m3u) can't be added via the
+ *  library; expand them to their items. Other "playlists" (YouTube albums,
+ *  youtube:playlist:…) are library items: Mopidy looks them up itself. */
 async function expand(uris) {
   if (!uris.some(isPlaylistUri)) return uris;
+  const schemes = await playlistSchemes().catch(() => []);
   const parts = await Promise.all(
     uris.map(async (uri) => {
-      if (!isPlaylistUri(uri)) return [uri];
+      if (!isPlaylistUri(uri) || !schemes.includes(uri.split(':')[0])) return [uri];
       const refs = await call('core.playlists.get_items', { uri });
-      return (refs || []).map((r) => r.uri);
+      return refs ? refs.map((r) => r.uri) : [uri];
     })
   );
   return parts.flat();
