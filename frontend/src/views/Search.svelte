@@ -8,13 +8,13 @@
   import TrackList from '../components/TrackList.svelte';
   import { playUris, playNow } from '../lib/library.js';
   import { artUrl } from '../lib/art.svelte.js';
-  import { href, route } from '../lib/router.svelte.js';
+  import { href, route, navigate, onLeave } from '../lib/router.svelte.js';
   import { player } from '../lib/player.svelte.js';
   import { sourceName, artistNames, year } from '../lib/format.js';
   import { collectionSheet } from '../lib/actions.js';
   import { searchState as s, runSearch, clearSearch } from '../lib/search.svelte.js';
 
-  import { untrack } from 'svelte';
+  import { onMount, untrack } from 'svelte';
 
   // Schemes that only play URLs or duplicate another backend.
   const SKIP = new Set(['http', 'https', 'mms', 'rtmp', 'rtmps', 'rtsp', 'file', 'm3u', 'yt']);
@@ -43,9 +43,17 @@
   if (route.params.q && route.params.q !== s.query) {
     s.query = route.params.q;
     s.source = route.params.source || 'all';
+    s.scroll = 0;
   } else if (s.query) {
     syncUrl();
   }
+
+  // Coming back (e.g. after playing something from an album) shows the
+  // results scrolled as they were when the page was left.
+  onLeave((main) => (s.scroll = s.query ? main?.scrollTop || 0 : 0));
+  onMount(() => {
+    if (s.scroll) document.querySelector('main')?.scrollTo({ top: s.scroll });
+  });
 
   function syncUrl() {
     const q = s.query.trim();
@@ -183,13 +191,22 @@
           {:else if sec.kind === 'albums'}
             <div class="grid">
               {#each sec.shown as a (a.uri)}
+                <!-- Like the song rows: a tap opens the menu (with "Open album"),
+                     the always-visible button plays. -->
                 <Card
+                  quick
                   href={href('/album', { uri: a.uri, name: a.name })}
                   image={artUrl(a.uri, { kind: 'album', artist: a.artists?.[0]?.name, album: a.name })}
                   title={a.name}
                   subtitle={[artistNames(a.artists), year(a.date)].filter(Boolean).join(' · ')}
                   onplay={() => playUris([a.uri])}
-                  sheet={() => collectionSheet({ uri: a.uri, name: a.name, subtitle: artistNames(a.artists) })}
+                  sheet={() =>
+                    collectionSheet({
+                      uri: a.uri,
+                      name: a.name,
+                      subtitle: artistNames(a.artists),
+                      open: () => navigate('/album', { uri: a.uri, name: a.name }),
+                    })}
                 />
               {/each}
             </div>

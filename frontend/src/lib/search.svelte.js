@@ -9,6 +9,7 @@ export const searchState = $state({
   key: '', // query|source of the results shown
   results: {}, // scheme -> { loading, artists, albums, tracks, error }
   expanded: {}, // "scheme:kind" -> true when "Show all" was pressed
+  scroll: 0, // scroll position of the page when it was left
 });
 
 /** Search `schemes` for the current query unless these results are shown already. */
@@ -20,6 +21,7 @@ export function runSearch(schemes, force = false) {
   if (!force && key === s.key) return false;
   s.key = key;
   s.expanded = {};
+  s.scroll = 0;
   const targets = s.source === 'all' ? schemes : [s.source];
   s.results = Object.fromEntries(targets.map((scheme) => [scheme, { loading: true }]));
   for (const scheme of targets) {
@@ -42,5 +44,5 @@ export function runSearch(schemes, force = false) {
 }
 
 export function clearSearch() {
-  Object.assign(searchState, { query: '', key: '', results: {}, expanded: {} });
+  Object.assign(searchState, { query: '', key: '', results: {}, expanded: {}, scroll: 0 });
 }

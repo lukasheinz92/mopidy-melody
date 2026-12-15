@@ -5,29 +5,50 @@
   import Icon from './Icon.svelte';
   import { openSheet } from '../lib/ui.svelte.js';
 
-  let { href, image, title, subtitle = '', round = false, icon = 'album', onplay, sheet } = $props();
+  let {
+    href,
+    image,
+    title,
+    subtitle = '',
+    round = false,
+    icon = 'album',
+    onplay,
+    sheet,
+    quick = false, // search: a tap opens the menu, the play button is always shown
+  } = $props();
+
+  let busy = $state(false);
 
   function context(e) {
     if (!sheet) return;
     e.preventDefault();
     openSheet(sheet());
   }
+
+  function click(e) {
+    // Ctrl/middle click still opens the link (new tab).
+    if (quick && sheet && !(e.ctrlKey || e.metaKey || e.shiftKey || e.button)) context(e);
+  }
+
+  async function play(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (busy) return;
+    busy = true;
+    try {
+      await onplay();
+    } finally {
+      busy = false;
+    }
+  }
 </script>
 
-<a class="card" {href} oncontextmenu={context}>
+<a class="card" class:quick {href} onclick={click} oncontextmenu={context}>
   <div class="art" class:round-art={round}>
     <Cover src={image} {round} {icon} alt={title} />
     {#if onplay}
-      <button
-        class="play"
-        aria-label="Play {title}"
-        onclick={(e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          onplay();
-        }}
-      >
-        <Icon name="play" size={26} />
+      <button class="play" class:busy aria-label="Play {title}" title="Play" onclick={play}>
+        {#if busy}<span class="mini-spin"></span>{:else}<Icon name="play" size={26} />{/if}
       </button>
     {/if}
   </div>
@@ -84,9 +105,25 @@
     transform: scale(1.06) !important;
   }
   @media (hover: none) {
-    .play {
+    .card:not(.quick) .play {
       display: none;
     }
+  }
+  .quick .play,
+  .play.busy {
+    opacity: 1;
+    transform: none;
+  }
+  .play.busy {
+    cursor: progress;
+  }
+  .mini-spin {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.35);
+    border-top-color: #fff;
+    animation: spin 0.8s linear infinite;
   }
   .title {
     margin-top: 10px;

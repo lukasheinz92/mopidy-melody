@@ -84,13 +84,15 @@ export function trackSheet(track, extra = []) {
   };
 }
 
-export function collectionSheet({ uri, name, subtitle, kind = 'album', uris }) {
+export function collectionSheet({ uri, name, subtitle, kind = 'album', uris, open }) {
   const list = uris || [uri];
   return {
     title: name,
     subtitle,
     image: artUrl(uri, { kind }),
     actions: [
+      // open: when tapping the tile opens this menu instead of the album.
+      ...(open ? [{ icon: kind === 'artist' ? 'artist' : 'album', label: 'Open', run: open }] : []),
       { icon: 'play', label: 'Play', run: () => playUris(list) },
       { icon: 'shuffle', label: 'Shuffle', run: () => shuffleUris(list) },
       { icon: 'playNext', label: 'Play next', run: () => playNext(list) },
