@@ -1,87 +1,142 @@
 <script>
+  // Folder view; the top level is part of the Browse & Search page. Its search
+  // field searches the folder's source, with the same results as picking that
+  // source on Browse & Search, and also filters the folder's own entries.
   import Card from '../components/Card.svelte';
   import Icon from '../components/Icon.svelte';
   import RefList from '../components/RefList.svelte';
-  import { browse, playUris, search } from '../lib/library.js';
+  import ResultRows from '../components/ResultRows.svelte';
+  import SearchField from '../components/SearchField.svelte';
+  import SearchResults from '../components/SearchResults.svelte';
+  import { browse, playArtist, playUris } from '../lib/library.js';
   import { artUrl } from '../lib/art.svelte.js';
-  import { href, route } from '../lib/router.svelte.js';
+  import { href, navigate, onLeave, route } from '../lib/router.svelte.js';
   import { player } from '../lib/player.svelte.js';
   import { collectionSheet } from '../lib/actions.js';
   import { scheme, sourceName } from '../lib/format.js';
+  import {
+    folderSearch as s,
+    searchSchemes,
+    runSearch,
+    clearSearch,
+    isLoading,
+    foundNothing,
+  } from '../lib/search.svelte.js';
 
-  // Folder view; the top level is part of the Browse & Search page.
-  const uri = $derived(route.params.uri || null);
-  const name = $derived(route.params.name || 'Browse');
+  import { onDestroy, onMount, untrack } from 'svelte';
+
+  // The page is created anew for every folder (App.svelte).
+  const { uri, name = 'Browse', q = '' } = route.params;
   const refsPromise = $derived(player.online ? browse(uri) : new Promise(() => {}));
 
-  let filter = $state('');
-  $effect(() => {
-    uri;
-    filter = '';
+  // Not every folder's backend can be searched (file:); those only filter.
+  const source = $derived(searchSchemes().includes(scheme(uri)) ? scheme(uri) : null);
+
+  // The query is kept in the address, so going back to the folder restores it
+  // and opening the folder from a menu or tile starts without one.
+  if (s.uri !== uri || s.query.trim() !== q) {
+    clearSearch(s);
+    s.uri = uri;
+    s.query = q;
+  }
+  s.source = scheme(uri);
+
+  let timer;
+  onDestroy(() => clearTimeout(timer));
+  onLeave((main) => (s.scroll = s.query ? main?.scrollTop || 0 : 0));
+  onMount(() => {
+    if (s.scroll) document.querySelector('main')?.scrollTo({ top: s.scroll });
   });
 
-  function match(r) {
-    return !filter || (r.name || '').toLowerCase().includes(filter.toLowerCase());
+  function syncUrl() {
+    history.replaceState(null, '', href('/browse', { uri, name, q: s.query.trim() }));
   }
 
-  // The filter only sees this folder's entries; also search the folder's
-  // backend, so e.g. a station can be found from RadioBrowser's top level.
-  // file: folders have no search.
-  const source = $derived(uri && scheme(uri) !== 'file' ? scheme(uri) : null);
-  let found = $state(null); // null: no search; [] while loading or nothing found
-  let searching = $state(false);
+  function run(force = false) {
+    if (source) runSearch(s, [source], force);
+    syncUrl();
+  }
+
+  function typed() {
+    clearTimeout(timer);
+    if (!s.query.trim()) return clear();
+    timer = setTimeout(run, 500);
+  }
+
+  function clear() {
+    clearTimeout(timer);
+    clearSearch(s);
+    syncUrl();
+  }
+
   $effect(() => {
-    const q = filter.trim();
-    const s = source;
-    found = null;
-    if (!s || q.length < 2) return;
-    let stale = false;
-    const timer = setTimeout(async () => {
-      searching = true;
-      try {
-        const list = await search(q, s);
-        if (stale) return;
-        const seen = new Set();
-        found = (list || [])
-          .flatMap((r) => [
-            ...(r.artists || []).map((a) => ({ type: 'artist', uri: a.uri, name: a.name })),
-            ...(r.albums || []).map((a) => ({ type: 'album', uri: a.uri, name: a.name })),
-            ...(r.tracks || []).map((t) => ({ type: 'track', uri: t.uri, name: t.name })),
-          ])
-          .filter((r) => r.uri && !seen.has(r.uri) && seen.add(r.uri))
-          .slice(0, 100);
-      } catch {
-        if (!stale) found = [];
-      } finally {
-        if (!stale) searching = false;
-      }
-    }, 400);
-    return () => {
-      stale = true;
-      searching = false;
-      clearTimeout(timer);
-    };
+    // Opened with a query in the address, e.g. after a reload.
+    if (source) untrack(() => s.query && run());
   });
+
+  // Another source: the same search, on the Browse & Search page.
+  function pick(x) {
+    if (x === source) return run(true);
+    syncUrl();
+    navigate('/search', { q: s.query.trim(), source: x === 'all' ? null : x });
+  }
+
+  const filter = $derived(s.query.trim().toLowerCase());
+  // Entries of the folder that the search found too are listed only once.
+  const found = $derived(
+    new Set(
+      Object.values(s.results).flatMap((r) =>
+        [...(r.artists || []), ...(r.albums || []), ...(r.tracks || [])].map((x) => x.uri)
+      )
+    )
+  );
+
+  /** The folder's entries matching the search field, by kind. */
+  function matches(refs) {
+    const hits = refs.filter((r) => (r.name || '').toLowerCase().includes(filter) && !found.has(r.uri));
+    const kinds = { artist: 'artists', album: 'albums', track: 'tracks' };
+    const groups = { artists: [], albums: [], tracks: [], other: [] };
+    for (const r of hits) groups[kinds[r.type] || 'other'].push(r);
+    return { ...groups, count: hits.length };
+  }
 </script>
 
 <div class="page">
   <div class="page-header">
     <button class="icon-btn" onclick={() => history.back()} aria-label="Back"><Icon name="back" /></button>
     <h1>{name}</h1>
-    <div class="field filter">
-      <Icon name="search" size={18} />
-      <input bind:value={filter} placeholder={source ? `Filter or search ${sourceName(source)}` : 'Filter'} />
-      {#if searching}<span class="mini-spin"></span>{/if}
-    </div>
   </div>
+  <SearchField
+    bind:value={s.query}
+    placeholder={source ? `Search ${sourceName(source)}` : 'Filter'}
+    loading={isLoading(s)}
+    oninput={typed}
+    onsubmit={() => run(true)}
+    onclear={clear}
+  />
+
+  {#if filter}
+    <SearchResults search={s} onpick={pick} />
+  {/if}
 
   {#await refsPromise}
     <div class="spinner"></div>
   {:then refs}
-    {#if refs}
-      {@const albums = refs.filter((r) => r.type === 'album' && match(r))}
-      {@const artists = refs.filter((r) => r.type === 'artist' && match(r))}
-      {@const rest = refs.filter((r) => r.type !== 'album' && r.type !== 'artist' && match(r))}
+    {#if refs && filter}
+      {@const m = matches(refs)}
+      {#if m.count}
+        <h2 class="section-title">In this folder</h2>
+        {#if m.other.length}<RefList refs={m.other} />{/if}
+        {#each ['artists', 'albums', 'tracks'] as kind (kind)}
+          {#if m[kind].length}<ResultRows {kind} items={m[kind].slice(0, 100)} />{/if}
+        {/each}
+      {:else if source ? foundNothing(s) : true}
+        <div class="empty"><Icon name="search" size={48} /><div>No results for “{s.query.trim()}”</div></div>
+      {/if}
+    {:else if refs}
+      {@const albums = refs.filter((r) => r.type === 'album')}
+      {@const artists = refs.filter((r) => r.type === 'artist')}
+      {@const rest = refs.filter((r) => r.type !== 'album' && r.type !== 'artist')}
       {#if artists.length}
         {#if albums.length || rest.length}<h2 class="section-title">Artists</h2>{/if}
         <div class="grid">
@@ -92,6 +147,8 @@
               title={a.name}
               round
               icon="artist"
+              onplay={() => playArtist(a.uri)}
+              sheet={() => collectionSheet({ uri: a.uri, name: a.name, kind: 'artist' })}
             />
           {/each}
         </div>
@@ -114,13 +171,7 @@
         {#if artists.length || albums.length}<div style="height:24px"></div>{/if}
         <RefList refs={rest} images={rest.length <= 200 && rest.some((r) => r.type === 'track')} />
       {/if}
-      {#if found?.length}
-        <h2 class="section-title">Found in {sourceName(source)}</h2>
-        <RefList refs={found} />
-      {:else if found && !searching && !artists.length && !albums.length && !rest.length}
-        <div class="empty"><Icon name="search" size={48} /><div>No results for “{filter.trim()}”</div></div>
-      {/if}
-      {#if !refs.length && !filter}
+      {#if !refs.length}
         <div class="empty"><Icon name="folder" size={48} /><div>This folder is empty</div></div>
       {/if}
     {/if}
@@ -128,24 +179,3 @@
     <div class="empty">Could not browse: {e.message}</div>
   {/await}
 </div>
-
-<style>
-  .filter {
-    width: min(300px, 100%);
-  }
-  .mini-spin {
-    width: 16px;
-    height: 16px;
-    flex-shrink: 0;
-    border-radius: 50%;
-    border: 2px solid var(--surface);
-    border-top-color: var(--accent);
-    animation: spin 0.8s linear infinite;
-  }
-  @media (max-width: 799px) {
-    /* Own row under the title instead of squeezing next to it. */
-    .filter {
-      width: 100%;
-    }
-  }
-</style>

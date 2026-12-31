@@ -21,8 +21,9 @@ Open it at `http://<mopidy-host>:6680/melody/`.
   backends in parallel above them; results appear per source as each backend answers
   (Jellyfin, Local, Invidious, YouTube, Radio, then the rest; songs first for the video
   sites), and stay there when you leave the page and come back (✕ clears them).
-  Tapping a song plays just that song (the queue is kept); each result also has
-  inline play now / play next / add to queue buttons
+  Playing a song plays just that song (the queue is kept); each result has
+  a play button, and tapping a song opens its menu. Opening a source first (e.g. Jellyfin)
+  and searching there gives the same results as searching first and then picking the source
 - **Menu**: Settings → Menu reorders and hides the sidebar items; Settings → Phone tab
   bar picks up to 4 bottom tabs and their order (default Browse, Artists, Rooms,
   Queue), the rest sit under "More". Both are shared by all clients, stored on the server
